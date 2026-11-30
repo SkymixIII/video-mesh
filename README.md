@@ -43,6 +43,36 @@ cargo build --release
 
 Les programmes sont dans `target/release/`. Ligne de commande seule : `cargo build --release --no-default-features`.
 
+### macOS pas à pas
+
+```sh
+# 1. Outils (Homebrew : https://brew.sh)
+brew install colmap ffmpeg
+
+# 2. OpenMVS, à compiler une fois (10 à 20 minutes)
+brew install cmake eigen boost opencv cgal nanoflann nlohmann-json zstd jpeg libpng libtiff
+git clone --depth 1 https://github.com/cdcseacave/VCG.git ~/src/vcglib
+git clone --depth 1 --branch v2.3.0 https://github.com/cdcseacave/openMVS.git ~/src/openMVS
+cmake -S ~/src/openMVS -B ~/src/openMVS/build -DCMAKE_BUILD_TYPE=Release -DVCG_ROOT=$HOME/src/vcglib \
+      -DOpenMVS_USE_CUDA=OFF -DOpenMVS_USE_PYTHON=OFF -DOpenMVS_BUILD_VIEWER=OFF
+cmake --build ~/src/openMVS/build -j"$(sysctl -n hw.ncpu)"
+export VIDEOMESH_OPENMVS_DIR=~/src/openMVS/build/bin   # à mettre dans ~/.zshrc
+
+# 3. video-mesh
+git clone https://github.com/SkymixIII/video-mesh.git && cd video-mesh
+cargo build --release                    # Rust : https://rustup.rs
+./target/release/video-mesh --check      # doit dire « Tous les outils sont disponibles »
+./target/release/video-mesh-gui
+```
+
+Avec le programme tout fait (archive `video-mesh-macos` des *Actions*), il faut d'abord le
+rendre exécutable et lever le blocage de macOS (programme non signé) :
+`chmod +x video-mesh video-mesh-gui && xattr -d com.apple.quarantine video-mesh video-mesh-gui`.
+
+Pour un premier essai, le jeu de 11 photos du château de Sceaux suffit (environ 5 minutes) :
+`git clone --depth 1 https://github.com/openMVG/ImageDataset_SceauxCastle.git`, puis ouvre le
+dossier `images` dans l'interface, qualité *Brouillon*.
+
 ### 2. Les outils de photogrammétrie
 
 | Outil | Windows | Linux | macOS |
