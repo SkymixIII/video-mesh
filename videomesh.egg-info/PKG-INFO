@@ -1,0 +1,13 @@
+Metadata-Version: 2.4
+Name: videomesh
+Version: 0.1.0
+Summary: Photos (JPEG/PNG/RAW) ou vidéos (MP4/MOV/MXF...) vers mesh 3D texturé (OBJ/glTF) via COLMAP + OpenMVS
+Requires-Python: >=3.9
+Description-Content-Type: text/markdown
+Requires-Dist: numpy>=1.22
+Requires-Dist: Pillow>=9.0
+Requires-Dist: rawpy>=0.18
+Provides-Extra: heif
+Requires-Dist: pillow-heif>=0.13; extra == "heif"
+Provides-Extra: dev
+Requires-Dist: pytest>=7; extra == "dev"

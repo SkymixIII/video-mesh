@@ -1,6 +1,8 @@
 # Image tout-en-un : COLMAP + OpenMVS + ffmpeg + videomesh (CPU).
 # Construction : docker build -t videomesh .
 # Utilisation  : docker run --rm -v "$PWD:/data" videomesh /data/mes_photos -o /data/resultat
+# NB : _FORTIFY_SOURCE est désactivé car Ubuntu 24.04 l'active par défaut et
+# OpenMVS 2.3 plante alors dans DensifyPointCloud (snprintf dans formatTime).
 FROM ubuntu:24.04 AS build
 ARG OPENMVS_VERSION=v2.3.0
 ENV DEBIAN_FRONTEND=noninteractive
@@ -13,6 +15,7 @@ RUN git clone --depth 1 https://github.com/cdcseacave/VCG.git /src/vcglib \
  && git clone --depth 1 --branch ${OPENMVS_VERSION} https://github.com/cdcseacave/openMVS.git /src/openMVS \
  && cmake -S /src/openMVS -B /src/build -DCMAKE_BUILD_TYPE=Release -DVCG_ROOT=/src/vcglib \
       -DOpenMVS_USE_CUDA=OFF -DOpenMVS_USE_PYTHON=OFF -DOpenMVS_BUILD_VIEWER=OFF -DCMAKE_INSTALL_PREFIX=/opt/openmvs \
+      -DCMAKE_CXX_FLAGS="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
  && cmake --build /src/build -j"$(nproc)" && cmake --install /src/build
 
 FROM ubuntu:24.04

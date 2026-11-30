@@ -1,0 +1,13 @@
+pyproject.toml
+videomesh/__init__.py
+videomesh/__main__.py
+videomesh/cli.py
+videomesh/ingest.py
+videomesh/pipeline.py
+videomesh/tools.py
+videomesh.egg-info/PKG-INFO
+videomesh.egg-info/SOURCES.txt
+videomesh.egg-info/dependency_links.txt
+videomesh.egg-info/entry_points.txt
+videomesh.egg-info/requires.txt
+videomesh.egg-info/top_level.txt
