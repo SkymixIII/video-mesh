@@ -150,8 +150,8 @@ def ingest_photo(src: Path, out_root: Path, max_size: int) -> Path:
     with Image.open(src) as im:
         im.load()
         key = _camera_key(im, src)
+        img = ImageOps.exif_transpose(im)  # avant _clean_exif, qui modifie l'EXIF en cache
         exif = _clean_exif(im)
-        img = ImageOps.exif_transpose(im)
         img = _resize(_to_rgb8(img), max_size)
     dst = out_root / key / (_safe(src.stem) + ".jpg")
     _save_jpeg(img, _unique(dst), exif)
