@@ -3,8 +3,8 @@
 
 use eframe::egui;
 use eframe::glow::{self, HasContext};
-use videomesh::ply::TexturedMesh;
 use std::sync::{Arc, Mutex};
+use videomesh::ply::TexturedMesh;
 
 /// Nombre de flottants par sommet : position (3), normale (3), UV (2), couleur (3).
 const STRIDE: usize = 11;

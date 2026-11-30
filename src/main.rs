@@ -97,7 +97,8 @@ struct Cli {
 
 fn main() {
     let cli = Cli::parse();
-    let tools = ToolPaths { colmap: cli.colmap.clone(), openmvs_dir: cli.openmvs_dir.clone(), ffmpeg: cli.ffmpeg.clone() };
+    let tools =
+        ToolPaths { colmap: cli.colmap.clone(), openmvs_dir: cli.openmvs_dir.clone(), ffmpeg: cli.ffmpeg.clone() };
     if cli.check {
         let missing = tools.missing(true);
         for m in &missing {
@@ -176,4 +177,3 @@ fn main() {
         }
     }
 }
-

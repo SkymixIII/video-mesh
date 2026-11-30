@@ -20,9 +20,8 @@ pub const RAW_EXTS: &[&str] = &[
     "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "dng", "raf", "orf", "rw2", "pef", "srw", "3fr", "iiq",
     "mos", "mrw", "erf", "kdc", "dcr", "rwl", "x3f",
 ];
-pub const VIDEO_EXTS: &[&str] = &[
-    "mp4", "m4v", "mov", "mxf", "avi", "mkv", "mts", "m2ts", "ts", "mpg", "mpeg", "webm", "wmv", "flv", "3gp", "dv",
-];
+pub const VIDEO_EXTS: &[&str] =
+    &["mp4", "m4v", "mov", "mxf", "avi", "mkv", "mts", "m2ts", "ts", "mpg", "mpeg", "webm", "wmv", "flv", "3gp", "dv"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -47,8 +46,7 @@ pub fn classify(p: &Path) -> Option<Kind> {
 /// Développe les dossiers (récursivement), garde les fichiers reconnus, sans doublons.
 pub fn collect(inputs: &[PathBuf]) -> Result<Vec<PathBuf>> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
-        let mut entries: Vec<PathBuf> =
-            std::fs::read_dir(dir)?.filter_map(|e| e.ok().map(|e| e.path())).collect();
+        let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)?.filter_map(|e| e.ok().map(|e| e.path())).collect();
         entries.sort();
         for p in entries {
             if p.is_dir() {
@@ -105,7 +103,8 @@ pub struct IngestResult {
 }
 
 fn safe(name: &str) -> String {
-    let s: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' }).collect();
+    let s: String =
+        name.chars().map(|c| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' }).collect();
     if s.is_empty() { "x".into() } else { s }
 }
 
@@ -130,12 +129,13 @@ fn exif_info(path: &Path, w: u32, h: u32) -> (Option<String>, u32) {
     let Ok(ex) = exif::Reader::new().read_from_container(&mut std::io::BufReader::new(file)) else { return (None, 1) };
     let get = |t| ex.get_field(t, exif::In::PRIMARY).map(|f| f.display_value().to_string());
     let orient = ex.get_field(exif::Tag::Orientation, exif::In::PRIMARY).and_then(|f| f.value.get_uint(0)).unwrap_or(1);
-    let key = match (get(exif::Tag::Model), get(exif::Tag::FocalLength).or_else(|| get(exif::Tag::FocalLengthIn35mmFilm))) {
-        (Some(model), Some(focal)) => {
-            Some(format!("{}|{model}|{focal}|{w}x{h}", get(exif::Tag::Make).unwrap_or_default()))
-        }
-        _ => None,
-    };
+    let key =
+        match (get(exif::Tag::Model), get(exif::Tag::FocalLength).or_else(|| get(exif::Tag::FocalLengthIn35mmFilm))) {
+            (Some(model), Some(focal)) => {
+                Some(format!("{}|{model}|{focal}|{w}x{h}", get(exif::Tag::Make).unwrap_or_default()))
+            }
+            _ => None,
+        };
     (key, orient)
 }
 
@@ -220,8 +220,17 @@ pub struct VideoInfo {
 
 pub fn probe(tools: &ToolPaths, src: &Path) -> Result<VideoInfo> {
     let mut cmd = Command::new(tools.ffprobe()?);
-    cmd.args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate,duration:format=duration", "-of", "json"])
-        .arg(src);
+    cmd.args([
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=avg_frame_rate,duration:format=duration",
+        "-of",
+        "json",
+    ])
+    .arg(src);
     hide_console(&mut cmd);
     let out = cmd.output().context("ffprobe")?;
     if !out.status.success() {
@@ -293,9 +302,7 @@ fn ingest_video(
 
     let mut vf = vec!["yadif=deint=interlaced".to_string(), format!("fps={ext_fps:.6}")];
     if max_size > 0 {
-        vf.push(format!(
-            "scale='if(gt(iw,ih),min({max_size},iw),-2)':'if(gt(iw,ih),-2,min({max_size},ih))'"
-        ));
+        vf.push(format!("scale='if(gt(iw,ih),min({max_size},iw),-2)':'if(gt(iw,ih),-2,min({max_size},ih))'"));
     }
     vf.push("format=yuvj444p".into());
     log(&format!("Extraction des images de {} ({ext_fps:.2} img/s)", src.display()));

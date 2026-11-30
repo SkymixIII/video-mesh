@@ -1,98 +1,126 @@
-# videomesh
+# video-mesh
 
-Transforme des **photos** (JPEG, PNG, TIFF, WebP, HEIC, RAW : CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2…) et/ou des **vidéos** (MP4, MOV, MXF, MKV, AVI, MTS…) en **mesh 3D texturé** (OBJ + MTL + textures, ou glTF/GLB, ou PLY).
+Programme écrit en Rust qui transforme des **photos** ou des **vidéos** en **mesh 3D texturé**.
 
-Le mesh n'est volontairement pas optimisé (pas de retopologie ni de lissage) : l'objectif est d'obtenir rapidement un mesh dense avec ses textures, à remesher ensuite dans votre logiciel habituel.
+- Photos : JPEG, PNG, TIFF, WebP, BMP et **RAW** (CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2, PEF…)
+- Vidéos : MP4, MOV, **MXF**, MKV, AVI, MTS/M2TS, WebM… (tout ce que lit ffmpeg)
+- Photos et vidéos peuvent être mélangées dans une même reconstruction
+- Sortie : **OBJ + MTL + textures PNG**, **GLB** (textures intégrées) ou PLY
+- Le mesh n'est volontairement pas optimisé (ni retopologie, ni lissage) : il est fait pour être
+  remaillé ensuite, par exemple avec [remesh](https://github.com/SkymixIII/remesh)
+- Deux façons de l'utiliser : une **interface graphique** (`video-mesh-gui`) ou la **ligne de commande** (`video-mesh`)
+
+![interface](docs/interface.png)
+
+*Château de Sceaux reconstruit à partir de 11 photos (jeu de test d'openMVG), qualité Normale.*
 
 ## Comment ça marche
 
+video-mesh prépare les images puis pilote des outils de photogrammétrie éprouvés :
+
 | Étape | Outil | Rôle |
 |---|---|---|
-| 1. Ingestion | Pillow, rawpy, ffmpeg | Décodage RAW, rotation EXIF, extraction des images des vidéos (en gardant la plus nette de chaque groupe), regroupement par caméra |
-| 2. Structure from Motion | COLMAP | Points clés, appariement, positions et optique des caméras |
-| 3. Nuage dense | OpenMVS `DensifyPointCloud` | Cartes de profondeur fusionnées |
-| 4. Mesh | OpenMVS `ReconstructMesh` | Surface triangulée |
-| 5. Texture | OpenMVS `TextureMesh` | Atlas de textures + export OBJ/GLB/PLY |
+| Préparation | video-mesh (+ ffmpeg) | Développe les RAW, redresse les photos (EXIF), extrait les images des vidéos en gardant la plus nette de chaque groupe de 3, regroupe les images par appareil |
+| Points clés, appariement, positions des caméras | [COLMAP](https://colmap.github.io) | Retrouve la position et l'optique de chaque prise de vue |
+| Nuage dense, mesh, texture | [OpenMVS](https://github.com/cdcseacave/openMVS) | Cartes de profondeur, surface, atlas de textures |
+| Export | video-mesh | OBJ/MTL ou GLB, scène remise à l'endroit (Y vers le haut) |
 
-Chaque étape est mémorisée : en cas d'interruption, relancez la même commande avec `--resume`.
-
-## Utilisation
-
-```bash
-# Un dossier de photos (JPEG/RAW mélangés possible)
-videomesh ~/Photos/statue -o statue_3d
-
-# Une ou plusieurs vidéos, export glTF binaire
-videomesh tour_objet.mp4 plan2.mov -o objet_3d --format glb
-
-# Photos + vidéo ensemble, qualité maximale
-videomesh photos/ rush.mxf -o scene --quality high
-```
-
-Le résultat est dans le dossier de sortie : `textured.obj`, `textured.mtl` et les images de texture `textured_material_*_map_Kd.*`. Le dossier `work/` contient les étapes intermédiaires (supprimez-le ou utilisez `--clean`).
-
-Options utiles :
-
-| Option | Effet |
-|---|---|
-| `--format obj\|glb\|gltf\|ply` | Format de sortie (défaut `obj`) |
-| `--quality draft\|normal\|high` | Résolution du nuage dense : `draft` rapide pour tester, `high` pleine résolution |
-| `--max-frames N` | Nombre total d'images tirées des vidéos (défaut 300) |
-| `--fps N` | Force la cadence d'extraction des vidéos |
-| `--max-size N` | Grand côté max des images en pixels (défaut 3200, `0` = taille d'origine) |
-| `--matcher sequential` | Appariement séquentiel, bien plus rapide pour une longue vidéo |
-| `--gpu on\|off` | GPU pour COLMAP (activé automatiquement si COLMAP est compilé avec CUDA) |
-| `--decimate 0.5` | Réduit le nombre de triangles (par défaut aucune réduction) |
-| `--texture-size N` | Taille max de chaque texture (défaut 8192) |
-| `--resume` | Reprend après la dernière étape terminée |
-| `--check` | Vérifie que COLMAP, OpenMVS et ffmpeg sont trouvés |
+Chaque étape terminée est mémorisée : après une interruption, coche « Reprendre » (ou `--resume`)
+pour repartir de là où ça s'est arrêté.
 
 ## Installation
 
-Il faut Python 3.9+, plus trois outils externes : **ffmpeg**, **COLMAP** et **OpenMVS**.
+### 1. video-mesh
 
-```bash
-pip install .            # ajoute la commande « videomesh »
-pip install .[heif]      # optionnel : photos HEIC d'iPhone
-videomesh --check
+**Programme tout fait** : onglet *Actions* du dépôt GitHub, dernier build réussi, archive
+`video-mesh-windows`, `video-mesh-macos` ou `video-mesh-linux` (contient `video-mesh-gui` et `video-mesh`).
+
+**Ou compiler** avec Rust (<https://rustup.rs>) :
+
+```sh
+cargo build --release
 ```
 
-### Windows
+Les programmes sont dans `target/release/`. Ligne de commande seule : `cargo build --release --no-default-features`.
 
-1. ffmpeg : `winget install Gyan.FFmpeg`
-2. COLMAP : télécharger la version **CUDA** sur <https://github.com/colmap/colmap/releases> (beaucoup plus rapide avec une carte NVIDIA) et dézipper.
-3. OpenMVS : télécharger les binaires Windows sur <https://github.com/cdcseacave/openMVS/releases> et dézipper.
-4. Indiquer les chemins, soit en options, soit en variables d'environnement :
+### 2. Les outils de photogrammétrie
 
-```powershell
-setx VIDEOMESH_COLMAP "C:\outils\COLMAP\COLMAP.bat"
-setx VIDEOMESH_OPENMVS_DIR "C:\outils\OpenMVS"
+| Outil | Windows | Linux | macOS |
+|---|---|---|---|
+| COLMAP | [archive « CUDA »](https://github.com/colmap/colmap/releases) (rapide avec une carte NVIDIA) | `sudo apt install colmap` | `brew install colmap` |
+| OpenMVS | [binaires Windows](https://github.com/cdcseacave/openMVS/releases) | à compiler (voir le `Dockerfile`) | à compiler ([instructions](https://github.com/cdcseacave/openMVS/wiki/Building)) |
+| ffmpeg (vidéos) | `winget install Gyan.FFmpeg` | `sudo apt install ffmpeg` | `brew install ffmpeg` |
+
+video-mesh les cherche dans le `PATH`, à côté de son propre exécutable (ou dans un sous-dossier
+`tools/`), et dans les emplacements habituels. Sinon, indique-les :
+
+- dans l'interface : section **Outils**, bouton « Choisir… » ;
+- en ligne de commande : `--colmap`, `--openmvs-dir`, `--ffmpeg` ;
+- ou par variables d'environnement : `VIDEOMESH_COLMAP`, `VIDEOMESH_OPENMVS_DIR`, `VIDEOMESH_FFMPEG`.
+
+Sous Windows, pour COLMAP, choisis `COLMAP.bat` dans le dossier dézippé.
+`video-mesh --check` indique ce qui est trouvé.
+
+## Interface graphique
+
+1. **Photos…**, **Vidéos…** ou **Dossier…**, ou glisse des fichiers dans la fenêtre.
+2. Choisis le dossier de sortie, le **format** (OBJ conseillé) et la **qualité** :
+   *Brouillon* pour vérifier rapidement une prise de vue, *Normale*, ou *Haute* (pleine résolution).
+3. **Reconstruire en 3D**. Les étapes s'affichent à droite, le détail dans le **Journal** (en bas à droite).
+4. À la fin, le mesh texturé s'affiche dans la vue 3D (glisser pour tourner, clic droit pour déplacer,
+   molette pour zoomer) et **Ouvrir le dossier du résultat** mène aux fichiers.
+
+## Ligne de commande
+
+```sh
+# Un dossier de photos (JPEG et RAW mélangés possible)
+video-mesh ~/Photos/statue -o statue_3d
+
+# Une vidéo MXF, export GLB, test rapide
+video-mesh rush.mxf -o objet_3d --format glb --quality draft
+
+# Photos + vidéos, qualité maximale
+video-mesh photos/ plan1.mov plan2.mp4 -o scene --quality high
 ```
 
-### Linux
+| Option | Effet |
+|---|---|
+| `--format obj\|glb\|ply` | Format du mesh (défaut `obj`) |
+| `--quality draft\|normal\|high` | Précision du nuage dense |
+| `--max-frames N` | Nombre total d'images tirées des vidéos (défaut 300) |
+| `--fps N` | Force la cadence d'extraction des vidéos |
+| `--matcher sequential` | Appariement séquentiel : bien plus rapide pour une longue vidéo |
+| `--gpu on\|off` | GPU pour COLMAP (auto : activé si COLMAP gère CUDA) |
+| `--decimate 0.5` | Réduit le nombre de triangles (défaut : aucune réduction) |
+| `--texture-size N` | Taille max de chaque texture (défaut 8192) |
+| `--max-size N` | Réduit les photos converties à N pixels de côté (défaut : taille d'origine) |
+| `--resume` | Reprend après la dernière étape terminée |
+| `--clean` | Supprime le dossier de travail `SORTIE/work` à la fin |
+| `-v` | Affiche toute la sortie de COLMAP et OpenMVS |
 
-```bash
-sudo apt install ffmpeg colmap
-```
+## Docker (ligne de commande, tout inclus)
 
-OpenMVS n'est pas packagé : compilez-le (voir les étapes du `Dockerfile`) ou utilisez Docker.
-
-### Docker (tout inclus, CPU)
-
-```bash
+```sh
 docker build -t videomesh .
 docker run --rm -v "$PWD:/data" videomesh /data/mes_photos -o /data/resultat
 ```
 
 ## Conseils de prise de vue
 
-- Tournez autour du sujet avec **60 à 80 % de recouvrement** entre deux vues ; faites plusieurs hauteurs.
-- Évitez le flou de bougé, les surfaces brillantes, transparentes ou uniformes (sans texture).
+- Tourne autour du sujet avec **60 à 80 % de recouvrement** entre deux vues, à plusieurs hauteurs.
+- Évite le flou, les surfaces brillantes, transparentes ou unies (sans motif).
 - En vidéo : déplacements lents, obturation rapide, pas de zoom pendant la prise.
-- Gardez la même focale pour une série de photos (le regroupement par caméra en tire parti).
+- Garde la même focale pour une série de photos.
+- Une trentaine de photos au minimum ; plusieurs centaines pour un objet complexe.
+
+## Temps de calcul
+
+Sur 4 cœurs sans carte graphique, 11 photos de 6 Mpx en qualité Brouillon prennent environ 4 minutes.
+Compte de quelques dizaines de minutes à plusieurs heures pour des centaines d'images en qualité
+Haute. Une carte NVIDIA avec COLMAP CUDA accélère beaucoup les premières étapes.
 
 ## Limites connues
 
-- Les fichiers RAW n'apportent pas leurs métadonnées EXIF à COLMAP : la focale est alors estimée, ce qui marche bien avec assez d'images.
-- Sans GPU, compter de quelques minutes (dizaine de photos, `draft`) à plusieurs heures (centaines d'images, `high`).
-- Si une partie des images ne se raccroche pas à la scène, seul le plus grand modèle reconstruit est gardé.
+- Si une partie des images ne se raccroche pas au reste, seule la plus grande scène reconstruite est gardée
+  (le journal indique combien d'images ont été positionnées).
+- L'export PLY est celui d'OpenMVS tel quel (axes de COLMAP, Y vers le bas) ; OBJ et GLB sont remis à l'endroit.

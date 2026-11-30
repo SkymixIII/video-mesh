@@ -286,13 +286,21 @@ impl App {
             ui.label(RichText::new("video-mesh").strong().size(15.0).color(Color32::WHITE));
             ui.add_space(12.0);
             let free = self.busy.is_none();
-            if ui.add_enabled(free, egui::Button::new("Photos…")).on_hover_text("JPEG, PNG, TIFF, RAW… (Ctrl+O)").clicked() {
+            if ui
+                .add_enabled(free, egui::Button::new("Photos…"))
+                .on_hover_text("JPEG, PNG, TIFF, RAW… (Ctrl+O)")
+                .clicked()
+            {
                 self.pick_files(false);
             }
             if ui.add_enabled(free, egui::Button::new("Vidéos…")).on_hover_text("MP4, MOV, MXF…").clicked() {
                 self.pick_files(true);
             }
-            if ui.add_enabled(free, egui::Button::new("Dossier…")).on_hover_text("Toutes les photos et vidéos du dossier").clicked() {
+            if ui
+                .add_enabled(free, egui::Button::new("Dossier…"))
+                .on_hover_text("Toutes les photos et vidéos du dossier")
+                .clicked()
+            {
                 if let Some(d) = rfd::FileDialog::new().set_title("Ajouter un dossier").pick_folder() {
                     self.add_inputs(vec![d]);
                 }
@@ -327,9 +335,11 @@ impl App {
             ui.toggle_value(&mut self.show_log, "Journal").on_hover_text("Sortie détaillée de COLMAP et OpenMVS");
             if ui.available_width() > 900.0 && self.viewer.has_mesh() {
                 ui.label(
-                    RichText::new("Glisser : tourner · Clic droit : déplacer · Molette : zoom · Double-clic : recentrer")
-                        .color(TEXT_WEAK)
-                        .small(),
+                    RichText::new(
+                        "Glisser : tourner · Clic droit : déplacer · Molette : zoom · Double-clic : recentrer",
+                    )
+                    .color(TEXT_WEAK)
+                    .small(),
                 );
                 ui.add_space(16.0);
             }
@@ -365,7 +375,11 @@ impl App {
                     egui::ScrollArea::vertical().id_salt("liste").max_height(140.0).show(ui, |ui| {
                         for (i, f) in self.inputs.iter().enumerate() {
                             ui.horizontal(|ui| {
-                                if ui.add_enabled(!busy, egui::Button::new("×").small()).on_hover_text("Retirer").clicked() {
+                                if ui
+                                    .add_enabled(!busy, egui::Button::new("×").small())
+                                    .on_hover_text("Retirer")
+                                    .clicked()
+                                {
                                     remove = Some(i);
                                 }
                                 ui.add(egui::Label::new(RichText::new(file_name(f)).color(TEXT_WEAK)).truncate())
@@ -384,14 +398,20 @@ impl App {
                     }
                 }
                 if img + raw > 0 && img + raw < 20 && vid == 0 {
-                    ui.label(RichText::new("Conseil : 30 photos ou plus donnent de bien meilleurs résultats.").color(TEXT_WEAK).small());
+                    ui.label(
+                        RichText::new("Conseil : 30 photos ou plus donnent de bien meilleurs résultats.")
+                            .color(TEXT_WEAK)
+                            .small(),
+                    );
                 }
             });
 
             ui.add_enabled_ui(!busy, |ui| {
                 section(ui, "Sortie", true, |ui| {
                     match &self.output {
-                        Some(o) => ui.add(egui::Label::new(o.display().to_string()).truncate()).on_hover_text(o.display().to_string()),
+                        Some(o) => ui
+                            .add(egui::Label::new(o.display().to_string()).truncate())
+                            .on_hover_text(o.display().to_string()),
                         None => ui.label(RichText::new("Aucun dossier choisi").color(TEXT_WEAK)),
                     };
                     if ui.button("Choisir le dossier…").clicked() {
@@ -427,7 +447,8 @@ impl App {
                     ui.label("Taille max des textures");
                     ui.horizontal(|ui| {
                         for (n, l) in [(2048, "2K"), (4096, "4K"), (8192, "8K"), (16384, "16K")] {
-                            ui.selectable_value(&mut self.opts.texture_size, n, l).on_hover_text(format!("{n} x {n} pixels"));
+                            ui.selectable_value(&mut self.opts.texture_size, n, l)
+                                .on_hover_text(format!("{n} x {n} pixels"));
                         }
                     });
                 });
@@ -443,7 +464,11 @@ impl App {
                             ui.add(egui::DragValue::new(&mut self.fps).range(0.1..=60.0).speed(0.1));
                         });
                     });
-                    ui.label(RichText::new("La plus nette de chaque groupe de 3 images est gardée.").color(TEXT_WEAK).small());
+                    ui.label(
+                        RichText::new("La plus nette de chaque groupe de 3 images est gardée.")
+                            .color(TEXT_WEAK)
+                            .small(),
+                    );
                 });
 
                 section(ui, "Avancé", false, |ui| {
@@ -490,7 +515,9 @@ impl App {
                     for (name, r) in rows {
                         ui.horizontal(|ui| {
                             match &r {
-                                Ok(p) => ui.label(RichText::new(format!("✔ {name}")).color(OK)).on_hover_text(p.display().to_string()),
+                                Ok(p) => ui
+                                    .label(RichText::new(format!("✔ {name}")).color(OK))
+                                    .on_hover_text(p.display().to_string()),
                                 Err(e) => ui.label(RichText::new(format!("× {name}")).color(ERR)).on_hover_text(e),
                             };
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -501,7 +528,11 @@ impl App {
                         });
                     }
                     if !ok {
-                        ui.label(RichText::new("Voir le README : liens de téléchargement de COLMAP, OpenMVS et ffmpeg.").color(TEXT_WEAK).small());
+                        ui.label(
+                            RichText::new("Voir le README : liens de téléchargement de COLMAP, OpenMVS et ffmpeg.")
+                                .color(TEXT_WEAK)
+                                .small(),
+                        );
                     }
                     if changed {
                         self.check_tools();
@@ -520,9 +551,10 @@ impl App {
                 }
             } else {
                 let enabled = !self.inputs.is_empty();
-                let btn = egui::Button::new(RichText::new("Reconstruire en 3D").strong().size(14.0).color(Color32::WHITE))
-                    .fill(if enabled { ACCENT } else { WIDGET })
-                    .min_size(egui::vec2(w, 34.0));
+                let btn =
+                    egui::Button::new(RichText::new("Reconstruire en 3D").strong().size(14.0).color(Color32::WHITE))
+                        .fill(if enabled { ACCENT } else { WIDGET })
+                        .min_size(egui::vec2(w, 34.0));
                 if ui.add_enabled(enabled, btn).on_hover_text("Ctrl+Entrée").clicked() {
                     self.start();
                 }
@@ -598,9 +630,13 @@ impl App {
         self.viewer.ui(ui, rect);
 
         if self.viewer.has_mesh() {
-            let bar = egui::Rect::from_min_size(rect.left_top() + egui::vec2(10.0, 10.0), egui::vec2(rect.width() - 20.0, 30.0));
-            let mut child =
-                ui.new_child(egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)));
+            let bar = egui::Rect::from_min_size(
+                rect.left_top() + egui::vec2(10.0, 10.0),
+                egui::vec2(rect.width() - 20.0, 30.0),
+            );
+            let mut child = ui.new_child(
+                egui::UiBuilder::new().max_rect(bar).layout(egui::Layout::left_to_right(egui::Align::Center)),
+            );
             egui::Frame::new()
                 .fill(Color32::from_rgba_unmultiplied(0x26, 0x26, 0x29, 0xe6))
                 .corner_radius(6)
@@ -620,7 +656,8 @@ impl App {
 
         if self.status.1 == ERR && self.busy.is_none() {
             let w = (rect.width() - 80.0).min(640.0);
-            let card = egui::Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 90.0), egui::vec2(w, 10.0));
+            let card =
+                egui::Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 90.0), egui::vec2(w, 10.0));
             let mut child =
                 ui.new_child(egui::UiBuilder::new().max_rect(card).layout(egui::Layout::top_down(egui::Align::Min)));
             let mut close = false;
@@ -686,7 +723,12 @@ impl App {
             (
                 i.modifiers.command && i.key_pressed(egui::Key::O),
                 i.modifiers.command && i.key_pressed(egui::Key::Enter),
-                i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect::<Vec<_>>(),
+                i.raw
+                    .dropped_files
+                    .iter()
+                    .map(|f| f.path().to_path_buf())
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .collect::<Vec<_>>(),
             )
         });
         if open && self.busy.is_none() {
@@ -789,7 +831,9 @@ fn logo(ui: &mut egui::Ui) {
     let top = [c + egui::vec2(0.0, -9.0), c + egui::vec2(w, -h), c, c + egui::vec2(-w, -h)];
     let left = [c + egui::vec2(-w, -h), c, c + egui::vec2(0.0, 9.0), c + egui::vec2(-w, h)];
     let right = [c, c + egui::vec2(w, -h), c + egui::vec2(w, h), c + egui::vec2(0.0, 9.0)];
-    for (pts, col) in [(top, Color32::from_rgb(0x8f, 0xb4, 0xe8)), (left, ACCENT), (right, Color32::from_rgb(0x35, 0x58, 0x8c))] {
+    for (pts, col) in
+        [(top, Color32::from_rgb(0x8f, 0xb4, 0xe8)), (left, ACCENT), (right, Color32::from_rgb(0x35, 0x58, 0x8c))]
+    {
         p.add(egui::Shape::convex_polygon(pts.to_vec(), col, egui::Stroke::NONE));
     }
 }

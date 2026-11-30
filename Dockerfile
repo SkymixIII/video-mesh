@@ -1,4 +1,4 @@
-# Image tout-en-un : COLMAP + OpenMVS + ffmpeg + videomesh (CPU).
+# Image tout-en-un, ligne de commande seulement : COLMAP + OpenMVS + ffmpeg + video-mesh (CPU).
 # Construction : docker build -t videomesh .
 # Utilisation  : docker run --rm -v "$PWD:/data" videomesh /data/mes_photos -o /data/resultat
 # NB : _FORTIFY_SOURCE est désactivé car Ubuntu 24.04 l'active par défaut et
@@ -18,18 +18,20 @@ RUN git clone --depth 1 https://github.com/cdcseacave/VCG.git /src/vcglib \
       -DCMAKE_CXX_FLAGS="-U_FORTIFY_SOURCE -D_FORTIFY_SOURCE=0" \
  && cmake --build /src/build -j"$(nproc)" && cmake --install /src/build
 
+FROM rust:1-bookworm AS app
+COPY . /app
+RUN cd /app && cargo build --release --no-default-features
+
 FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      colmap ffmpeg python3 python3-pip python3-venv \
+      colmap ffmpeg \
       libboost-iostreams1.83.0 libboost-program-options1.83.0 libboost-serialization1.83.0 \
       libopencv-core406t64 libopencv-imgproc406t64 libopencv-imgcodecs406t64 libopencv-calib3d406t64 libtbb12 \
       libgomp1 libjpeg8 libpng16-16t64 libtiff6 libzstd1 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /opt/openmvs /opt/openmvs
 ENV VIDEOMESH_OPENMVS_DIR=/opt/openmvs/bin/OpenMVS
-COPY . /app
-RUN python3 -m venv /venv && /venv/bin/pip install --no-cache-dir /app
-ENV PATH=/venv/bin:$PATH
+COPY --from=app /app/target/release/video-mesh /usr/local/bin/video-mesh
 WORKDIR /data
-ENTRYPOINT ["videomesh"]
+ENTRYPOINT ["video-mesh"]

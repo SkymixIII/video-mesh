@@ -277,13 +277,14 @@ impl<'a> Run<'a> {
     fn features(&mut self) -> Result<()> {
         std::fs::remove_file(self.db()).ok();
         let mut c = self.colmap()?;
-        c.arg("feature_extractor")
-            .arg("--database_path")
-            .arg(self.db())
-            .arg("--image_path")
-            .arg(self.images())
-            .args(["--ImageReader.camera_model", "OPENCV", "--ImageReader.single_camera_per_folder", "1"]);
-        if let Some(o) = self.colmap_opt("feature_extractor", &["FeatureExtraction.use_gpu", "SiftExtraction.use_gpu"]) {
+        c.arg("feature_extractor").arg("--database_path").arg(self.db()).arg("--image_path").arg(self.images()).args([
+            "--ImageReader.camera_model",
+            "OPENCV",
+            "--ImageReader.single_camera_per_folder",
+            "1",
+        ]);
+        if let Some(o) = self.colmap_opt("feature_extractor", &["FeatureExtraction.use_gpu", "SiftExtraction.use_gpu"])
+        {
             c.arg(format!("--{o}")).arg(self.use_gpu());
         }
         if let Some(o) =
@@ -392,7 +393,17 @@ impl<'a> Run<'a> {
 
     fn mvs_import(&mut self) -> Result<()> {
         let (dense, scene, imgs) = (self.dense(), self.mvs().join("scene.mvs"), self.dense().join("images"));
-        self.omvs("InterfaceCOLMAP", &["-i".as_ref(), dense.as_os_str(), "-o".as_ref(), scene.as_os_str(), "--image-folder".as_ref(), imgs.as_os_str()])
+        self.omvs(
+            "InterfaceCOLMAP",
+            &[
+                "-i".as_ref(),
+                dense.as_os_str(),
+                "-o".as_ref(),
+                scene.as_os_str(),
+                "--image-folder".as_ref(),
+                imgs.as_os_str(),
+            ],
+        )
     }
 
     fn densify(&mut self) -> Result<()> {
@@ -401,14 +412,25 @@ impl<'a> Run<'a> {
         let (lvl, maxr) = (lvl.to_string(), maxr.to_string());
         self.omvs(
             "DensifyPointCloud",
-            &[i.as_os_str(), "-o".as_ref(), o.as_os_str(), "--resolution-level".as_ref(), lvl.as_ref(), "--max-resolution".as_ref(), maxr.as_ref()],
+            &[
+                i.as_os_str(),
+                "-o".as_ref(),
+                o.as_os_str(),
+                "--resolution-level".as_ref(),
+                lvl.as_ref(),
+                "--max-resolution".as_ref(),
+                maxr.as_ref(),
+            ],
         )
     }
 
     fn mesh(&mut self) -> Result<()> {
         let (i, o) = (self.mvs().join("scene_dense.mvs"), self.mvs().join("scene_mesh.ply"));
         let dec = self.o.decimate.clamp(0.01, 1.0).to_string();
-        self.omvs("ReconstructMesh", &[i.as_os_str(), "-o".as_ref(), o.as_os_str(), "--decimate".as_ref(), dec.as_ref()])
+        self.omvs(
+            "ReconstructMesh",
+            &[i.as_os_str(), "-o".as_ref(), o.as_os_str(), "--decimate".as_ref(), dec.as_ref()],
+        )
     }
 
     fn texture(&mut self) -> Result<()> {

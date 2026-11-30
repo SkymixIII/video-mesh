@@ -92,7 +92,9 @@ pub fn read_ply(path: &Path) -> Result<TexturedMesh> {
             ["property", "list", c, i, name] => {
                 elements.last_mut().context("PLY")?.2.push(Prop::List(name.to_string(), Ty::parse(c)?, Ty::parse(i)?))
             }
-            ["property", ty, name] => elements.last_mut().context("PLY")?.2.push(Prop::Scalar(name.to_string(), Ty::parse(ty)?)),
+            ["property", ty, name] => {
+                elements.last_mut().context("PLY")?.2.push(Prop::Scalar(name.to_string(), Ty::parse(ty)?))
+            }
             _ => {}
         }
     }
@@ -261,7 +263,9 @@ pub fn write_glb(mesh: &TexturedMesh, ply_dir: &Path, path: &Path) -> Result<()>
         }
         let count = faces.len() * 3;
         let pv = push_view(&mut bin, &pos, Some(34962));
-        accessors.push(json!({"bufferView": pv, "componentType": 5126, "count": count, "type": "VEC3", "min": lo, "max": hi}));
+        accessors.push(
+            json!({"bufferView": pv, "componentType": 5126, "count": count, "type": "VEC3", "min": lo, "max": hi}),
+        );
         let mut attrs = json!({"POSITION": accessors.len() - 1});
         if has_tex {
             let uvv = push_view(&mut bin, &uv, Some(34962));

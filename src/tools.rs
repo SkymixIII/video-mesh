@@ -37,7 +37,9 @@ fn exe(name: &str) -> String {
 fn beside_exe() -> Vec<PathBuf> {
     let mut v = Vec::new();
     if let Some(dir) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)) {
-        for sub in ["", "tools", "tools/colmap", "tools/colmap/bin", "tools/openmvs", "tools/ffmpeg", "tools/ffmpeg/bin"] {
+        for sub in
+            ["", "tools", "tools/colmap", "tools/colmap/bin", "tools/openmvs", "tools/ffmpeg", "tools/ffmpeg/bin"]
+        {
             v.push(dir.join(sub));
         }
     }
@@ -83,7 +85,10 @@ impl ToolPaths {
     }
     pub fn ffprobe(&self) -> Result<PathBuf> {
         // ffprobe est toujours livré à côté de ffmpeg.
-        let dir = self.ffmpeg.as_ref().and_then(|p| if p.is_dir() { Some(p.clone()) } else { p.parent().map(Path::to_path_buf) });
+        let dir = self
+            .ffmpeg
+            .as_ref()
+            .and_then(|p| if p.is_dir() { Some(p.clone()) } else { p.parent().map(Path::to_path_buf) });
         find("ffprobe", dir.as_deref(), "VIDEOMESH_FFPROBE", &[])
     }
     pub fn openmvs(&self, tool: &str) -> Result<PathBuf> {
@@ -151,9 +156,12 @@ pub fn run(cmd: &mut Command, cancel: &AtomicBool, on_line: &mut dyn FnMut(&str)
     let mut child = cmd.spawn().with_context(|| format!("impossible de lancer {name}"))?;
     let (tx, rx) = mpsc::channel::<String>();
     let mut readers = Vec::new();
-    for stream in [child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>)]
-        .into_iter()
-        .flatten()
+    for stream in [
+        child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>),
+        child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>),
+    ]
+    .into_iter()
+    .flatten()
     {
         let tx = tx.clone();
         readers.push(std::thread::spawn(move || {
