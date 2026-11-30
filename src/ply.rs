@@ -76,7 +76,7 @@ enum Prop {
     List(String, Ty, Ty),
 }
 
-/// Lit un PLY binaire little-endian (le format écrit par OpenMVS).
+/// Lit un PLY binaire little-endian (le format écrit par OpenMVS), remis à l'endroit.
 pub fn read_ply(path: &Path) -> Result<TexturedMesh> {
     let data = std::fs::read(path).with_context(|| format!("lecture de {}", path.display()))?;
     let end = data.windows(11).position(|w| w == b"end_header\n").context("en-tête PLY invalide")? + 11;
@@ -141,7 +141,9 @@ pub fn read_ply(path: &Path) -> Result<TexturedMesh> {
                 }
             }
             if name == "vertex" {
-                mesh.positions.push(v);
+                // COLMAP : axe Y vers le bas, Z vers l'avant. Rotation de 180° autour de X
+                // pour que la scène soit à l'endroit (Y vers le haut) dans les logiciels 3D.
+                mesh.positions.push([v[0], -v[1], -v[2]]);
             }
         }
     }
