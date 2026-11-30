@@ -1,4 +1,5 @@
-//! Conversion du PLY texturé écrit par OpenMVS (`TextureMesh --export-type ply`) en OBJ + MTL.
+//! Conversion du PLY texturé écrit par OpenMVS (`TextureMesh --export-type ply`) en OBJ + MTL
+//! ou en GLB.
 //!
 //! On passe par le PLY car l'export OBJ intégré à OpenMVS 2.3 plante sur certaines
 //! configurations. Les coordonnées de texture du PLY sont déjà normalisées avec l'axe V
@@ -208,6 +209,119 @@ pub fn write_obj(mesh: &TexturedMesh, ply_dir: &Path, out_dir: &Path, stem: &str
     Ok(obj_path)
 }
 
+/// Écrit un GLB (glTF binaire) autonome : géométrie + textures intégrées.
+/// Un sommet par coin de triangle (le mesh n'a pas besoin d'être optimisé).
+pub fn write_glb(mesh: &TexturedMesh, ply_dir: &Path, path: &Path) -> Result<()> {
+    use serde_json::json;
+    let has_tex = !mesh.uvs.is_empty() && !mesh.textures.is_empty();
+    let ntex = if has_tex { mesh.textures.len() } else { 1 };
+    let mut bin: Vec<u8> = Vec::new();
+    let mut views = Vec::new();
+    let mut accessors = Vec::new();
+    let mut prims = Vec::new();
+    let mut push_view = |bin: &mut Vec<u8>, data: &[u8], target: Option<u32>| -> usize {
+        while bin.len() % 4 != 0 {
+            bin.push(0);
+        }
+        let mut v = json!({"buffer": 0, "byteOffset": bin.len(), "byteLength": data.len()});
+        if let Some(t) = target {
+            v["target"] = json!(t);
+        }
+        bin.extend_from_slice(data);
+        views.push(v);
+        views.len() - 1
+    };
+    for t in 0..ntex {
+        let faces: Vec<usize> = (0..mesh.faces.len())
+            .filter(|&fi| (mesh.tex_index.get(fi).copied().unwrap_or(0) as usize).min(ntex - 1) == t)
+            .collect();
+        if faces.is_empty() {
+            continue;
+        }
+        let mut pos = Vec::with_capacity(faces.len() * 36);
+        let mut uv = Vec::with_capacity(faces.len() * 24);
+        let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+        for &fi in &faces {
+            for c in 0..3 {
+                let p = mesh.positions[mesh.faces[fi][c] as usize];
+                for k in 0..3 {
+                    lo[k] = lo[k].min(p[k]);
+                    hi[k] = hi[k].max(p[k]);
+                    pos.extend_from_slice(&p[k].to_le_bytes());
+                }
+                if has_tex {
+                    let q = mesh.uvs[fi * 3 + c];
+                    // glTF : origine des UV en haut à gauche
+                    uv.extend_from_slice(&q[0].to_le_bytes());
+                    uv.extend_from_slice(&(1.0 - q[1]).to_le_bytes());
+                }
+            }
+        }
+        let count = faces.len() * 3;
+        let pv = push_view(&mut bin, &pos, Some(34962));
+        accessors.push(json!({"bufferView": pv, "componentType": 5126, "count": count, "type": "VEC3", "min": lo, "max": hi}));
+        let mut attrs = json!({"POSITION": accessors.len() - 1});
+        if has_tex {
+            let uvv = push_view(&mut bin, &uv, Some(34962));
+            accessors.push(json!({"bufferView": uvv, "componentType": 5126, "count": count, "type": "VEC2"}));
+            attrs["TEXCOORD_0"] = json!(accessors.len() - 1);
+        }
+        let mut prim = json!({"attributes": attrs, "mode": 4});
+        if has_tex {
+            prim["material"] = json!(t);
+        }
+        prims.push(prim);
+    }
+    let mut doc = json!({
+        "asset": {"version": "2.0", "generator": "video-mesh"},
+        "scene": 0,
+        "scenes": [{"nodes": [0]}],
+        "nodes": [{"mesh": 0}],
+        "meshes": [{"primitives": prims}],
+    });
+    if has_tex {
+        let mut images = Vec::new();
+        for t in &mesh.textures {
+            let src = ply_dir.join(t);
+            let data = std::fs::read(&src).with_context(|| format!("lecture de la texture {}", src.display()))?;
+            let mime = if t.to_ascii_lowercase().ends_with(".png") { "image/png" } else { "image/jpeg" };
+            let v = push_view(&mut bin, &data, None);
+            images.push(json!({"bufferView": v, "mimeType": mime}));
+        }
+        let n = images.len();
+        doc["images"] = json!(images);
+        doc["samplers"] = json!([{"magFilter": 9729, "minFilter": 9987}]);
+        doc["textures"] = json!((0..n).map(|i| json!({"source": i, "sampler": 0})).collect::<Vec<_>>());
+        doc["materials"] = json!((0..n).map(|i| json!({
+            "pbrMetallicRoughness": {"baseColorTexture": {"index": i}, "metallicFactor": 0.0, "roughnessFactor": 1.0},
+            "doubleSided": true
+        })).collect::<Vec<_>>());
+    }
+    while bin.len() % 4 != 0 {
+        bin.push(0);
+    }
+    doc["bufferViews"] = json!(views);
+    doc["accessors"] = json!(accessors);
+    doc["buffers"] = json!([{"byteLength": bin.len()}]);
+    let mut js = serde_json::to_vec(&doc)?;
+    while js.len() % 4 != 0 {
+        js.push(b' ');
+    }
+    let total = 12 + 8 + js.len() + 8 + bin.len();
+    let mut w = BufWriter::new(std::fs::File::create(path)?);
+    w.write_all(b"glTF")?;
+    w.write_all(&2u32.to_le_bytes())?;
+    w.write_all(&(total as u32).to_le_bytes())?;
+    w.write_all(&(js.len() as u32).to_le_bytes())?;
+    w.write_all(b"JSON")?;
+    w.write_all(&js)?;
+    w.write_all(&(bin.len() as u32).to_le_bytes())?;
+    w.write_all(b"BIN\0")?;
+    w.write_all(&bin)?;
+    w.flush()?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,6 +352,10 @@ mod tests {
         let s = std::fs::read_to_string(obj).unwrap();
         assert!(s.contains("f 1/1 2/2 3/3"));
         assert!(dir.join("out/mesh_texture_0.png").exists());
+        write_glb(&m, &dir, &dir.join("out/mesh.glb")).unwrap();
+        let g = std::fs::read(dir.join("out/mesh.glb")).unwrap();
+        assert_eq!(&g[..4], b"glTF");
+        assert_eq!(u32::from_le_bytes(g[8..12].try_into().unwrap()) as usize, g.len());
         std::fs::remove_dir_all(dir).ok();
     }
 }

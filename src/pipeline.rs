@@ -125,6 +125,8 @@ pub enum Event {
 
 pub struct Outcome {
     pub mesh: PathBuf,
+    /// PLY texturé d'OpenMVS (pour l'aperçu), avec ses textures à côté.
+    pub preview: PathBuf,
     pub images: usize,
     pub registered: Option<usize>,
     pub seconds: f64,
@@ -155,10 +157,12 @@ pub fn run_pipeline(opts: &Options, cancel: &AtomicBool, on: &mut dyn FnMut(Even
     p.go(&files)?;
     let mesh = p.export()?;
     let (images, registered) = p.stats();
+    let mut preview = p.mvs().join("textured.ply");
     if !opts.keep_work {
+        preview = mesh.clone();
         std::fs::remove_dir_all(&p.work).ok();
     }
-    Ok(Outcome { mesh, images, registered, seconds: t0.elapsed().as_secs_f64() })
+    Ok(Outcome { mesh, preview, images, registered, seconds: t0.elapsed().as_secs_f64() })
 }
 
 struct Run<'a> {
@@ -410,8 +414,8 @@ impl<'a> Run<'a> {
     fn texture(&mut self) -> Result<()> {
         let mvs = self.mvs();
         let (scene, mesh) = (mvs.join("scene_dense.mvs"), mvs.join("scene_mesh.ply"));
-        // Toujours un PLY (converti ensuite en OBJ) ; GLB directement si demandé.
-        let ty = if self.o.format == Format::Glb { "glb" } else { "ply" };
+        // Toujours un PLY, converti ensuite dans le format demandé (et lu par l'aperçu 3D).
+        let ty = "ply";
         let out = mvs.join(format!("textured.{ty}"));
         let ts = self.o.texture_size.to_string();
         self.omvs(
@@ -442,14 +446,20 @@ impl<'a> Run<'a> {
                 let m = ply::read_ply(&mvs.join("textured.ply"))?;
                 ply::write_obj(&m, &mvs, out, stem)?
             }
-            Format::Glb | Format::Ply => {
-                let ext = self.o.format.ext();
-                let dst = out.join(format!("{stem}.{ext}"));
-                std::fs::copy(mvs.join(format!("textured.{ext}")), &dst)?;
-                // textures externes éventuelles (PLY, ou GLB selon la version d'OpenMVS)
+            Format::Glb => {
+                self.log("Export GLB (textures intégrées)…");
+                let m = ply::read_ply(&mvs.join("textured.ply"))?;
+                let dst = out.join(format!("{stem}.glb"));
+                ply::write_glb(&m, &mvs, &dst)?;
+                dst
+            }
+            Format::Ply => {
+                let dst = out.join(format!("{stem}.ply"));
+                std::fs::copy(mvs.join("textured.ply"), &dst)?;
                 for e in std::fs::read_dir(&mvs)?.flatten() {
                     let n = e.file_name().to_string_lossy().into_owned();
                     if n.starts_with("textured") && (n.ends_with(".png") || n.ends_with(".jpg")) {
+                        // le PLY référence « textured0.png » : on garde le nom
                         std::fs::copy(e.path(), out.join(&n))?;
                     }
                 }
