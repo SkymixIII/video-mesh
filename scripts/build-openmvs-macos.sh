@@ -34,7 +34,6 @@ OPENCV="$(brew --prefix opencv@4)"
 OMP="$(brew --prefix libomp)"
 
 echo "==> Configuration"
-rm -rf "$SRC/make"
 cmake -S "$SRC" -B "$SRC/make" \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
