@@ -1,0 +1,27 @@
+name: openmvs-macos
+
+# Vérifie que scripts/build-openmvs-macos.sh compile OpenMVS sur un Mac récent,
+# et fournit les binaires obtenus en téléchargement (archive « openmvs-macos »).
+on:
+  push:
+    paths: ["scripts/build-openmvs-macos.sh", ".github/workflows/openmvs-macos.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/build-openmvs-macos.sh
+        env:
+          OPENMVS_PREFIX: ${{ github.workspace }}/openmvs
+      - name: Vérification
+        run: |
+          for t in InterfaceCOLMAP DensifyPointCloud ReconstructMesh TextureMesh; do
+            ls -la openmvs/bin/OpenMVS/$t
+            openmvs/bin/OpenMVS/$t --help | head -3
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openmvs-macos
+          path: openmvs/bin
