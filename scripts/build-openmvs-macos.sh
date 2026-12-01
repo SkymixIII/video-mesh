@@ -42,7 +42,7 @@ cmake -S "$SRC" -B "$SRC/make" \
   -DOpenCV_DIR="$OPENCV/lib/cmake/opencv4" \
   -DEIGEN3_INCLUDE_DIR="$EIGEN/include/eigen3" \
   -DOpenMP_ROOT="$OMP" \
-  -DCMAKE_C_FLAGS="-I$OMP/include" -DCMAKE_CXX_FLAGS="-I$OMP/include" \
+  -DCMAKE_C_FLAGS="-I$OMP/include" -DCMAKE_CXX_FLAGS="-I$OMP/include -Wno-error=missing-template-arg-list-after-template-kw" \
   -DCMAKE_EXE_LINKER_FLAGS="-L$OMP/lib" -DCMAKE_SHARED_LINKER_FLAGS="-L$OMP/lib" \
   -DVCG_ROOT="$VCG" \
   -DOpenMVS_USE_CUDA=OFF -DOpenMVS_USE_PYTHON=OFF -DOpenMVS_BUILD_VIEWER=OFF \
