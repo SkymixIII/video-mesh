@@ -46,6 +46,12 @@ fn beside_exe() -> Vec<PathBuf> {
     v
 }
 
+/// Dossiers des gestionnaires de paquets. Une appli lancée depuis le Finder ne reçoit pas
+/// le PATH du terminal : on regarde donc aussi là où Homebrew installe COLMAP et ffmpeg.
+fn common_dirs() -> Vec<PathBuf> {
+    ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/opt/local/bin"].iter().map(PathBuf::from).collect()
+}
+
 fn which(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path).map(|d| d.join(exe(name))).find(|p| p.is_file())
@@ -63,7 +69,7 @@ fn find(name: &str, explicit: Option<&Path>, env: &str, extra: &[PathBuf]) -> Re
     if let Some(p) = which(name) {
         return Ok(p);
     }
-    for d in beside_exe().iter().chain(extra) {
+    for d in beside_exe().iter().chain(extra).chain(common_dirs().iter()) {
         for n in [exe(name), format!("{name}.bat")] {
             let p = d.join(n);
             if p.is_file() {
@@ -92,7 +98,11 @@ impl ToolPaths {
         find("ffprobe", dir.as_deref(), "VIDEOMESH_FFPROBE", &[])
     }
     pub fn openmvs(&self, tool: &str) -> Result<PathBuf> {
-        let extra: Vec<PathBuf> = OPENMVS_DIRS.iter().map(PathBuf::from).collect();
+        let mut extra: Vec<PathBuf> = OPENMVS_DIRS.iter().map(PathBuf::from).collect();
+        // emplacement d'installation de scripts/build-openmvs-macos.sh
+        if let Some(home) = std::env::var_os("HOME") {
+            extra.insert(0, PathBuf::from(home).join(".local/openmvs/bin/OpenMVS"));
+        }
         find(tool, self.openmvs_dir.as_deref(), "VIDEOMESH_OPENMVS_DIR", &extra)
     }
 
