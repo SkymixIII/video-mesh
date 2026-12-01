@@ -49,17 +49,13 @@ Les programmes sont dans `target/release/`. Ligne de commande seule : `cargo bui
 # 1. Outils (Homebrew : https://brew.sh)
 brew install colmap ffmpeg
 
-# 2. OpenMVS, à compiler une fois (10 à 20 minutes)
-brew install cmake eigen boost opencv cgal nanoflann nlohmann-json zstd jpeg libpng libtiff
-git clone --depth 1 https://github.com/cdcseacave/VCG.git ~/src/vcglib
-git clone --depth 1 --branch v2.3.0 https://github.com/cdcseacave/openMVS.git ~/src/openMVS
-cmake -S ~/src/openMVS -B ~/src/openMVS/build -DCMAKE_BUILD_TYPE=Release -DVCG_ROOT=$HOME/src/vcglib \
-      -DOpenMVS_USE_CUDA=OFF -DOpenMVS_USE_PYTHON=OFF -DOpenMVS_BUILD_VIEWER=OFF
-cmake --build ~/src/openMVS/build -j"$(sysctl -n hw.ncpu)"
-export VIDEOMESH_OPENMVS_DIR=~/src/openMVS/build/bin   # à mettre dans ~/.zshrc
+# 2. OpenMVS, à compiler une fois (10 à 20 minutes) : le script gère les versions
+#    de Homebrew (opencv@4, eigen@3, libomp) et les correctifs pour le clang d'Apple
+git clone https://github.com/SkymixIII/video-mesh.git && cd video-mesh
+bash scripts/build-openmvs-macos.sh
+# puis ajouter à ~/.zshrc la ligne « export VIDEOMESH_OPENMVS_DIR=… » affichée à la fin
 
 # 3. video-mesh
-git clone https://github.com/SkymixIII/video-mesh.git && cd video-mesh
 cargo build --release                    # Rust : https://rustup.rs
 ./target/release/video-mesh --check      # doit dire « Tous les outils sont disponibles »
 ./target/release/video-mesh-gui
@@ -78,7 +74,7 @@ dossier `images` dans l'interface, qualité *Brouillon*.
 | Outil | Windows | Linux | macOS |
 |---|---|---|---|
 | COLMAP | [archive « CUDA »](https://github.com/colmap/colmap/releases) (rapide avec une carte NVIDIA) | `sudo apt install colmap` | `brew install colmap` |
-| OpenMVS | [binaires Windows](https://github.com/cdcseacave/openMVS/releases) | à compiler (voir le `Dockerfile`) | à compiler ([instructions](https://github.com/cdcseacave/openMVS/wiki/Building)) |
+| OpenMVS | [binaires Windows](https://github.com/cdcseacave/openMVS/releases) | à compiler (voir le `Dockerfile`) | `scripts/build-openmvs-macos.sh` |
 | ffmpeg (vidéos) | `winget install Gyan.FFmpeg` | `sudo apt install ffmpeg` | `brew install ffmpeg` |
 
 video-mesh les cherche dans le `PATH`, à côté de son propre exécutable (ou dans un sous-dossier
